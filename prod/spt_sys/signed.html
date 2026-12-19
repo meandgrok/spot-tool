@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPOT</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="http://127.0.0.1:43170/skins/dsc-load.js" data-rom="cc.spt" data-pick></script>
+</head>
+<body>
+  <div id="app">
+    <header class="mast">
+      <div class="brand">
+        <span class="chip">cc.spt</span>
+        <h1>SPOT</h1>
+      </div>
+    </header>
+    <section class="view">
+      <h2 class="subhead" id="headline">Signed in</h2>
+      <p class="lede" id="lede">You can close this tab and go back to SPOT.</p>
+    </section>
+  </div>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var h = document.getElementById("headline");
+      var p = document.getElementById("lede");
+      if (q.get("error")) {
+        h.textContent = "Sign-in did not finish";
+        p.textContent = "You can close this tab and try Sign in again in SPOT.";
+      } else if (q.get("needbtn")) {
+        h.textContent = "Sign in from SPOT";
+        p.textContent = "Use the Sign in button in the SPOT window so it can open your real browser. This page is safe to close.";
+      }
+    })();
+  </script>
+</body>
+</html>

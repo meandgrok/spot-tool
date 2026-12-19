@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPOT</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="http://127.0.0.1:43170/skins/dsc-load.js" data-rom="cc.spt" data-pick></script>
+</head>
+<body>
+  <div id="app">
+    <header class="mast">
+      <div class="brand">
+        <span class="chip" data-deck-menu>cc.spt</span>
+        <h1>SPOT</h1>
+      </div>
+      <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.4 2.3a7 7 0 0 1 1.8.8L18.5 5 21 7.5l-1.1 2.3c.3.6.6 1.2.8 1.8L23 12v4l-2.3.4a7 7 0 0 1-.8 1.8L21 20.5 18.5 23l-2.3-1.1a7 7 0 0 1-1.8.8L14 23h-4l-.4-2.3a7 7 0 0 1-1.8-.8L5.5 23 3 20.5l1.1-2.3a7 7 0 0 1-.8-1.8L1 16v-4l2.3-.4c.2-.6.5-1.2.8-1.8L3 7.5 5.5 5l2.3 1.1a7 7 0 0 1 1.8-.8zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="currentColor"/></svg>
+      </button>
+    </header>
+
+    <p id="banner" class="banner" hidden></p>
+
+    <section id="view-setup" class="view" hidden>
+      <p class="lede">A pocket Spotify remote for this desk. It stays on this computer only.</p>
+      <ol class="steps">
+        <li>Open the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a> and create an app.</li>
+        <li>Add this Redirect URI, exactly:</li>
+      </ol>
+      <p class="uri-row">
+        <code id="redirect-uri">http://127.0.0.1:43250/callback</code>
+        <button type="button" class="text-btn" id="copy-uri">Copy</button>
+      </p>
+      <ol class="steps steps-tail" start="3">
+        <li>Paste the <strong>Client ID</strong> (you do not need a secret).</li>
+      </ol>
+      <form id="setup-form" class="setup-form">
+        <label for="client-id">Client ID</label>
+        <input id="client-id" name="client_id" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="64" placeholder="32-character id from the dashboard">
+        <button type="submit" class="primary">Save and continue</button>
+      </form>
+      <p class="hint"><a href="?demo=1">Preview the player</a> with pretend data, or come back to this screen later from Settings.</p>
+    </section>
+
+    <section id="view-signin" class="view" hidden>
+      <p class="lede">Client ID is saved. Sign in with Spotify Premium to control whatever is already playing.</p>
+      <p><button type="button" class="primary" id="signin-btn">Sign in with Spotify</button></p>
+      <p class="hint"><button type="button" class="text-btn" id="change-id">Change the Client ID</button> · <a href="?demo=1">Preview the player</a></p>
+    </section>
+
+    <section id="view-player" class="view" hidden>
+      <div class="art-wrap">
+        <img id="art" alt="" hidden>
+        <div id="art-fallback" class="art-fallback" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M32 8a20 20 0 1 0 8 38.4V24h-8v8h8v9.1A20 20 0 0 0 32 8z" fill="currentColor"/></svg>
+        </div>
+      </div>
+      <h2 id="title" class="title">Nothing is playing</h2>
+      <p id="artist" class="artist">Open Spotify on a device, then pick it below.</p>
+      <p class="lyrics-actions">
+        <button type="button" class="text-btn lyrics-btn" id="lyrics-btn" aria-pressed="false" aria-controls="lyrics-panel">Lyrics</button>
+      </p>
+      <div id="lyrics-panel" class="lyrics-panel" hidden>
+        <div id="lyrics-body" class="lyrics-body" aria-live="polite"></div>
+      </div>
+      <div class="progress-block">
+        <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Track position">
+        <div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+      </div>
+      <div class="transport" role="group" aria-label="Playback">
+        <button type="button" class="icon-btn transport-btn" id="prev" aria-label="Previous">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6V5zm3.5 7 10 7V5l-10 7z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="icon-btn transport-btn play" id="play" aria-label="Play">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l12-7L8 5z" fill="currentColor"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="icon-btn transport-btn" id="next" aria-label="Next">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2V5zM4 19l10-7L4 5v14z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <div class="volume-row">
+        <label for="volume" class="vol-label">Volume</label>
+        <input id="volume" type="range" min="0" max="100" value="50" aria-label="Volume">
+        <span id="volume-val">50</span>
+      </div>
+      <div class="device-row">
+        <label for="device">Device</label>
+        <select id="device">
+          <option value="">No devices yet</option>
+        </select>
+      </div>
+    </section>
+
+    <section id="view-wait" class="view" hidden>
+      <p class="lede">Finish signing in in your browser…</p>
+      <p class="hint">A browser tab should have opened for Spotify. When you finish there, this window will switch to the player. You can close the other tab.</p>
+      <p class="hint"><button type="button" class="text-btn" id="wait-retry">Open the browser again</button></p>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <h2 class="subhead">Settings</h2>
+      <p class="hint">Redirect URI for the Spotify app:</p>
+      <p class="uri-row">
+        <code id="settings-uri">http://127.0.0.1:43250/callback</code>
+        <button type="button" class="text-btn" id="copy-uri-2">Copy</button>
+      </p>
+      <form id="settings-form" class="setup-form">
+        <label for="settings-id">Client ID</label>
+        <input id="settings-id" name="client_id" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+        <button type="submit" class="primary">Save Client ID</button>
+      </form>
+      <p class="row-actions">
+        <button type="button" class="primary" id="settings-signin">Sign in with Spotify</button>
+        <button type="button" class="text-btn" id="logout">Sign out</button>
+      </p>
+      <p class="hint"><button type="button" class="text-btn" id="back-player">Back to the player</button></p>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "title": "SPOT",
+  "sku": "cc.spt",
+  "id": "cc.spt",
+  "profile": "companion",
+  "width": 360,
+  "height": 540,
+  "debug": false,
+  "port": 43250,
+  "spawn": [
+    "python",
+    "prod\\spt_sys\\server.py"
+  ],
+  "description": "A pocket Spotify remote. Now playing, skip, volume, and a device picker. This computer only.",
+  "producer_id": "cc",
+  "producer": "CC",
+  "producer_chip": "cc"
+}

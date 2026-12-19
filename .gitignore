@@ -1,0 +1,9 @@
+data/config.json
+data/tokens.json
+data/lyrics-cache/
+data/*.tmp
+__pycache__/
+*.pyc
+*.log
+desk-server.log
+desk-server.err.log
