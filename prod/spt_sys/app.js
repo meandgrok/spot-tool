@@ -523,6 +523,10 @@
 
   function saveId(input, after) {
     var cid = (input.value || "").trim();
+    if (demo) {
+      banner("Preview only — the Client ID was not saved.");
+      return;
+    }
     json("POST", "/api/config", { client_id: cid }).then(function (got) {
       if (!got.ok) {
         banner(got.error || "Could not save that id.");
