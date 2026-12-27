@@ -333,10 +333,15 @@ html[data-rw-framed="true"] [data-rw-standalone-header] { display: none !importa
   font-family: var(--font-serif); line-height: 1.32; letter-spacing: -0.005em;
   padding-left: 12px; border-left: 2px solid transparent; cursor: pointer;
   transition: color 200ms ease, opacity 200ms ease, font-size 200ms ease;
-  font-size: 15.5px; color: var(--ink-soft); opacity: 0.72;
+  font-size: 15.5px; color: var(--mute); opacity: 0.72;
 }
-.lyr-line.is-past, .lyr-line.is-far { font-size: 15px; color: var(--mute); opacity: 0.45; }
-.lyr-line.is-next { font-size: 16px; color: var(--ink-soft); opacity: 0.85; }
+.lyr-line.is-past, .lyr-line.is-far { font-size: 15px; color: var(--mute); opacity: 0.6; }
+/* Light skins (Solar Alabaster, VOSS): dimmed lines stay clearly dimmer than the active
+   line but comfortably legible (>= 3:1). */
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-past,
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-far { opacity: 0.78; }
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-near { opacity: 0.86; }
+.lyr-line.is-next { font-size: 16px; color: var(--mute); opacity: 0.85; }
 .lyr-line.is-active { font-size: 20px; font-weight: 500; color: var(--ink); opacity: 1; border-left-color: var(--accent); padding-top: 2px; padding-bottom: 2px; }
 .lyrics-plain { font-family: var(--font-serif); font-size: 16px; line-height: 1.5; color: var(--ink-soft); white-space: pre-wrap; margin: 0; padding-left: 12px; }
 .lyrics-empty { font-family: var(--font-serif); font-style: italic; font-size: 16px; color: var(--mute); margin: 0; padding-left: 12px; }
@@ -415,7 +420,7 @@ html[data-rw-framed="true"] [data-rw-standalone-header] { display: none !importa
 }
 .seg-tab {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px; border: 0; background: transparent;
-  font-size: 11.8px; font-weight: 500; color: var(--ink-soft); white-space: nowrap;
+  font-size: 11.8px; font-weight: 500; color: var(--mute); white-space: nowrap;
 }
 .seg-tab svg.ic { width: 14px; height: 14px; }
 .seg-tab:hover { color: var(--ink); }
@@ -438,11 +443,10 @@ html[data-rw-framed="true"] [data-rw-standalone-header] { display: none !importa
 .search-clear:hover { color: var(--ink); background: var(--ic-hover); }
 .search-clear svg.ic { width: 13px; height: 13px; }
 
-.chip-row { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
-.chip-row::-webkit-scrollbar { display: none; }
+.chip-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; overflow: visible; padding-bottom: 1px; }
 .f-chip {
   font-size: 11px; font-weight: 500; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
-  background: transparent; border: 1px solid var(--well-edge); color: var(--ink-soft);
+  background: transparent; border: 1px solid var(--well-edge); color: var(--mute);
 }
 .f-chip:hover { color: var(--ink); background: var(--row-hover); }
 .f-chip.is-active { background: var(--accent-soft); border-color: var(--accent-edge); color: var(--ink); }
@@ -508,12 +512,16 @@ html[data-rw-framed="true"] [data-rw-standalone-header] { display: none !importa
 @media (max-width: 659.98px) {
   #settings-btn-wide { display: none; }
   .drawer-head .seg-tabs { flex: 1 1 auto; justify-content: space-between; }
+  /* Drawer opens below the player's top header row so the Playlists button stays
+     visible and highlighted; clicking it again closes the drawer. */
   .spot.is-drawer .drawer {
-    position: absolute; inset: 0; z-index: 20;
+    position: absolute; top: var(--drawer-top, 52px); left: 0; right: 0; bottom: 0; z-index: 20;
+    border-top: 1px solid var(--rail-edge);
     animation: slidein 180ms ease-out;
   }
+  .spot.is-drawer .col-player > :not(.spot-util-row) { visibility: hidden; }
+  .spot.is-drawer .spot-util-row { position: relative; z-index: 21; }
   .drawer-back { display: inline-flex; }
-  .spot.is-drawer .col-player { visibility: hidden; }
   .seg-tab { padding: 5px 7px; gap: 5px; }
   .seg-tab svg.ic { display: none; }
   .drawer { padding-left: 12px; padding-right: 12px; }

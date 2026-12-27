@@ -755,7 +755,7 @@
     var anchor = null;
     if (state.view === "view-player") {
       if (isWide()) anchor = $("settings-btn-wide");
-      else if (state.drawerOpen) anchor = $("settings-btn-wide");
+      else if (state.drawerOpen) anchor = $("settings-btn");
       else if (state.lyricsOpen) anchor = $("settings-btn-mini");
       else anchor = $("settings-btn");
     }
@@ -837,6 +837,17 @@
   }
 
   /* ------------------------------------------------------------ drawer */
+  /* Compact drawer starts right below the player's top header row (util row). */
+  function placeDrawer() {
+    var drawer = $("drawer");
+    if (isWide() || !state.drawerOpen) { drawer.style.top = ""; return; }
+    var header = $("util-row");
+    if (!header || header.offsetParent === null) { drawer.style.top = ""; return; }
+    var spot = $("view-player").getBoundingClientRect();
+    var hr = header.getBoundingClientRect();
+    drawer.style.top = Math.max(0, Math.round(hr.bottom - spot.top + 6)) + "px";
+  }
+
   function syncModes() {
     var wide = isWide();
     state.wide = wide;
@@ -845,11 +856,13 @@
     spot.classList.toggle("is-wide", wide);
     if (wide) {
       drawer.hidden = false;
+      drawer.style.top = "";
       spot.classList.remove("is-drawer");
       spot.classList.remove("is-lyrics");
     } else {
       drawer.hidden = !state.drawerOpen;
       spot.classList.toggle("is-drawer", state.drawerOpen);
+      placeDrawer();
       var lyr = state.lyricsOpen && !state.drawerOpen;
     spot.classList.toggle("is-lyrics", lyr);
     $("mini-header").hidden = !lyr;
@@ -1691,7 +1704,14 @@
       if (!isWide() && state.drawerTab !== "lyrics" && wasWide) { /* keep drawer closed in compact */ }
       syncModes();
       if (lyricsVisible()) loadLyrics(currentItem());
+      // The wide right panel is always visible: make sure its content is rendered
+      // even if the compact drawer was never opened (chips/tracks would be empty).
+      if (isWide() && state.view === "view-player") {
+        if (state.drawerTab === "queue") loadQueue();
+        else if (state.drawerTab === "library") renderLibrary();
+      }
     }
+    placeDrawer();
     closeCtx();
     closeDevicePop();
     if (state.settingsOpen) placeSettings();
