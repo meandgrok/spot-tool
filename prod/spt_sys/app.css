@@ -420,7 +420,10 @@ html[data-rw-framed="true"] [data-rw-standalone-header] { display: none !importa
 }
 .seg-tab {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px; border: 0; background: transparent;
-  font-size: 11.8px; font-weight: 500; color: var(--mute); white-space: nowrap;
+  font-size: 11.8px; font-weight: 500; white-space: nowrap;
+  /* Inactive tabs: pull the muted tone toward ink so VOSS clears 5:1 on its sage tab track,
+     while staying clearly quieter than the active tab (which uses full --ink). */
+  color: color-mix(in srgb, var(--ink) 32%, var(--mute));
 }
 .seg-tab svg.ic { width: 14px; height: 14px; }
 .seg-tab:hover { color: var(--ink); }
@@ -480,7 +483,7 @@ html[data-rw-framed="true"] [data-rw-standalone-header] { display: none !importa
 .tr-meta { flex: 1; min-width: 0; }
 .tr-title { font-size: 12.6px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-row.is-playing .tr-title { color: var(--accent); }
-.tr-artist { font-size: 11px; color: var(--ink-soft); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-artist { font-size: 11px; color: var(--mute); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-dur { font-family: var(--font-mono); font-size: 10.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
 .tr-actions { display: none; align-items: center; gap: 4px; }
 .tr-row:hover .tr-actions, .tr-row:focus-within .tr-actions, .tr-row.is-ctx .tr-actions { display: flex; }
