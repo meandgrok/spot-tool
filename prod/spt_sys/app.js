@@ -112,6 +112,8 @@
     devicePopOpen: false,
     deviceAnchor: null,
     chip: "liked",
+    libraryView: "browse",
+    lyricsReturnTab: "library",
     openPlaylist: null,
     searchQuery: "",
     searchTimer: 0,
@@ -143,26 +145,67 @@
     if (id !== "view-player") { closeSettings(); closeDrawerHard(); }
   }
 
+  /* Persistent notice (auth / re-login only). Lives in normal flow with a dismiss
+     button, so it pushes content down and never overlaps the album art. */
   function banner(msg, kind) {
     var el = $("banner");
     if (!msg) {
       el.hidden = true;
-      el.textContent = "";
+      $("banner-text").textContent = "";
       return;
     }
     el.hidden = false;
-    el.textContent = msg;
+    $("banner-text").textContent = msg;
     el.dataset.kind = kind || "note";
   }
 
+  /* Transient command failures (e.g. "Restriction violated") -> auto-dismissing
+     Rosewood toast. Any later successful command clears it. */
+  function friendlyError(msg) {
+    msg = String(msg || "");
+    if (/restriction violated/i.test(msg)) {
+      var d = activeDevice();
+      var name = d && d.name ? d.name : "This device";
+      return name + " blocks remote control from the Spotify Web API — switch device to control here";
+    }
+    return msg;
+  }
+  function commandFailed(msg) {
+    toast(friendlyError(msg || "Player command failed."), "error");
+  }
+
   var toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, kind) {
     var el = $("toast");
-    if (!msg) { el.hidden = true; return; }
+    if (!msg) { el.hidden = true; el.classList.remove("is-error"); return; }
     el.textContent = msg;
+    el.classList.toggle("is-error", kind === "error");
     el.hidden = false;
+    placeToast();
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.hidden = true; }, 2200);
+    toastTimer = setTimeout(function () { el.hidden = true; el.classList.remove("is-error"); }, kind === "error" ? 4200 : 2200);
+  }
+
+  /* Toast sits top-right inside the right pane (wide) or under the top bar (compact),
+     never over the left-pane volume readout or the bottom track rows. */
+  function placeToast() {
+    var el = $("toast");
+    if (!el || el.hidden) return;
+    var drawer = $("drawer");
+    if (isWide() && drawer && !drawer.hidden && state.view === "view-player") {
+      var dr = drawer.getBoundingClientRect();
+      var head = drawer.querySelector(".drawer-head");
+      var top = head ? head.getBoundingClientRect().bottom + 10 : dr.top + 52;
+      el.style.top = Math.round(top) + "px";
+      el.style.right = Math.round(Math.max(12, window.innerWidth - dr.right + 16)) + "px";
+      el.style.maxWidth = Math.round(Math.max(160, dr.width - 32)) + "px";
+    } else {
+      var bar = document.querySelector(".rw-win-bar");
+      var b = bar && bar.offsetParent !== null ? bar.getBoundingClientRect().bottom : 0;
+      el.style.top = Math.round(b + 10) + "px";
+      el.style.right = "12px";
+      el.style.maxWidth = "calc(100vw - 24px)";
+    }
   }
 
   function fmt(ms) {
@@ -299,8 +342,77 @@
       pill.hidden = true;
     }
     if (state.devicePopOpen) renderDevicePop();
+    applyRestrictions();
     if (lyricsVisible()) loadLyrics(item);
     refreshPlayingRows();
+  }
+
+  /* ------------------------------------------------ restricted devices */
+  /* Spotify marks some Connect devices (Sonos, some Bluetooth/speaker bridges) as
+     is_restricted, and reports per-action refusals in playback actions.disallows.
+     Unavailable controls stay in place but are cleanly disabled, with a custom
+     Rosewood tooltip explaining why (never a native title attribute). */
+  function deviceRestricted() {
+    var d = activeDevice();
+    if (!d) return false;
+    if (d.is_restricted) return true;
+    var list = state.devices || [];
+    for (var i = list.length - 1; i >= 0; i--) {
+      if ((d.id && list[i].id === d.id) || (!d.id && list[i].name === d.name)) return !!list[i].is_restricted;
+    }
+    return false;
+  }
+  function restrictedWhy(what) {
+    var d = activeDevice();
+    var name = d && d.name ? d.name : "This device";
+    return name + " blocks remote " + what + " from the Spotify Web API — switch device to control here";
+  }
+  function controlBlocked(kind) {
+    var p = state.player || {};
+    var dis = p.disallows || {};
+    if (deviceRestricted()) return true;
+    if (kind === "volume") {
+      var d = activeDevice();
+      return !!(dis.changing_volume || (d && d.supports_volume === false));
+    }
+    if (kind === "seek") return !!dis.seeking;
+    if (kind === "next") return !!dis.skipping_next;
+    if (kind === "prev") return !!dis.skipping_prev;
+    if (kind === "play") return !!(p.is_playing ? dis.pausing : dis.resuming);
+    return false;
+  }
+  function markBlocked(el, blocked, tip, baseTip) {
+    if (!el) return;
+    el.classList.toggle("is-blocked", !!blocked);
+    el.setAttribute("aria-disabled", blocked ? "true" : "false");
+    if (el.tagName === "INPUT") el.disabled = !!blocked;
+    el.setAttribute("data-rw-tip", blocked ? tip : baseTip);
+  }
+  function applyRestrictions() {
+    var playing = $("play").classList.contains("is-playing");
+    markBlocked($("play"), controlBlocked("play"), restrictedWhy("playback control"), playing ? "Pause (Space)" : "Play (Space)");
+    markBlocked($("prev"), controlBlocked("prev"), restrictedWhy("skipping"), "Previous (←)");
+    markBlocked($("next"), controlBlocked("next"), restrictedWhy("skipping"), "Next (→)");
+    var volBlocked = controlBlocked("volume");
+    markBlocked($("volume"), volBlocked, restrictedWhy("volume"), "Volume");
+    markBlocked($("mute-btn"), volBlocked, restrictedWhy("volume"), Number($("volume").value) === 0 ? "Unmute" : "Mute");
+    $("volume").closest(".vol-row").classList.toggle("is-blocked", volBlocked);
+    if (volBlocked) $("volume").closest(".vol-wrap").setAttribute("data-rw-tip", restrictedWhy("volume"));
+    else $("volume").closest(".vol-wrap").removeAttribute("data-rw-tip");
+    var seekBlocked = controlBlocked("seek");
+    markBlocked($("seek"), seekBlocked, restrictedWhy("seeking"), "Track position");
+    $("seek").closest(".scrub-wrap").classList.toggle("is-blocked", seekBlocked);
+    if (seekBlocked) $("seek").closest(".scrub-wrap").setAttribute("data-rw-tip", restrictedWhy("seeking"));
+    else $("seek").closest(".scrub-wrap").removeAttribute("data-rw-tip");
+    var pill = $("dev-pill");
+    pill.classList.toggle("is-restricted", deviceRestricted());
+    if (deviceRestricted()) pill.setAttribute("data-rw-tip", restrictedWhy("control"));
+    else pill.removeAttribute("data-rw-tip");
+  }
+  function guardControl(kind, what) {
+    if (!controlBlocked(kind)) return false;
+    toast(restrictedWhy(what), "error");
+    return true;
   }
 
   function paintScrub(frac) {
@@ -337,8 +449,12 @@
   function setLyricsOpen(open) {
     state.lyricsOpen = !!open;
     if (isWide()) {
-      if (state.lyricsOpen) state.drawerTab = "lyrics";
-      else if (state.drawerTab === "lyrics") state.drawerTab = "library";
+      if (state.lyricsOpen) {
+        if (state.drawerTab !== "lyrics") state.lyricsReturnTab = state.drawerTab || "library";
+        state.drawerTab = "lyrics";
+      } else if (state.drawerTab === "lyrics") {
+        state.drawerTab = state.lyricsReturnTab && state.lyricsReturnTab !== "lyrics" ? state.lyricsReturnTab : "library";
+      }
     } else if (state.lyricsOpen && state.drawerOpen) {
       state.drawerOpen = false;
     }
@@ -541,7 +657,7 @@
     if (st && st.redirect_uri) setUri(st.redirect_uri);
     if (demo) {
       show("view-player");
-      $("demo-pill").hidden = false;
+      $("demo-pill-row").hidden = false;
       paintPlayer(DEMO_TRACK, DEMO_DEVICES);
       banner("");
       return;
@@ -592,7 +708,11 @@
         return;
       }
       if (player && player.ok) paintPlayer(player, devices);
-      else if (player && player.error) banner(player.error);
+      else if (player && player.error) {
+        if (player.signed_in === false) banner(player.error);
+        else if (state.lastPollError !== player.error) { state.lastPollError = player.error; commandFailed(player.error); }
+      }
+      if (player && player.ok) state.lastPollError = "";
     });
   }
 
@@ -611,7 +731,12 @@
     }
     state.lyricsHoldUntil = 0;
     paintPlayer(DEMO_TRACK, DEMO_DEVICES);
+    syncDemoQueue();
     if (state.drawerTab === "queue") renderQueue();
+  }
+  function syncDemoQueue() {
+    if (!demo) return;
+    state.queue = { ok: true, current: DEMO_TRACK.item, queue: demoQueue.map(demoTrack).filter(Boolean) };
   }
 
   function demoAdvance(dir) {
@@ -650,24 +775,27 @@
       return Promise.resolve({ ok: true });
     }
     return json(method, url, body).then(function (got) {
-      if (!got.ok && got.error) banner(got.error);
-      else banner("");
-      return refreshPlayer();
+      if (!got.ok && got.error) commandFailed(got.error);
+      else toast("");
+      return refreshPlayer().then(function () { return got; });
     });
   }
 
   function seekTo(ms) {
+    if (guardControl("seek", "seeking")) return;
     ms = Math.max(0, Math.min(state.tickDuration || ms, Math.round(ms)));
     state.seeking = false;
     act("PUT", "/api/player/seek", { position_ms: ms });
   }
 
   function togglePlay() {
+    if (guardControl("play", "playback control")) return;
     var on = $("play").classList.contains("is-playing");
     act("POST", on ? "/api/player/pause" : "/api/player/play", {});
   }
 
   function setVolume(pct) {
+    if (guardControl("volume", "volume")) return;
     pct = Math.max(0, Math.min(100, Math.round(pct)));
     $("volume").value = String(pct);
     $("volume-val").textContent = String(pct);
@@ -676,31 +804,70 @@
     act("PUT", "/api/player/volume", { percent: pct }).then(function () { state.volumeLock = false; });
   }
 
+  function refreshQueueSoon(delay) {
+    setTimeout(loadQueue, delay || 0);
+  }
+
   function playTrack(track, contextUri) {
     if (!track) return;
+    if (controlBlocked("play") && deviceRestricted()) { toast(restrictedWhy("playback control"), "error"); return; }
     if (demo) {
       act("POST", "/api/player/play", { demo_id: track.id });
+      refreshQueueSoon(0);
       return;
     }
     var body = { uri: track.uri };
     if (contextUri) body.context_uri = contextUri;
-    act("POST", "/api/player/play", body).then(function () {
-      setTimeout(function () { if (state.drawerTab === "queue") loadQueue(); }, 700);
+    act("POST", "/api/player/play", body).then(function () { refreshQueueSoon(700); });
+  }
+
+  /* Play a NEXT UP row: start it and pop it (and anything ahead of it) out of NEXT UP. */
+  function playQueued(track, index) {
+    if (!track) return;
+    if (demo) {
+      demoQueue.splice(0, index + 1);
+      demoSetTrack(track.id, true);
+      syncDemoQueue();
+      renderQueue();
+      return;
+    }
+    var before = ((state.queue && state.queue.queue) || []).slice(0, index + 1).map(trackKey);
+    act("POST", "/api/player/play", { uri: track.uri }).then(function () {
+      setTimeout(function () {
+        loadQueue().then(function () {
+          var rows = (state.queue && state.queue.queue) || [];
+          var still = before.length && rows.length >= before.length && before.every(function (k, i) { return trackKey(rows[i]) === k; });
+          if (still) {
+            state.queue.queue = rows.slice(index + 1);
+            renderQueue();
+          }
+        });
+      }, 700);
     });
   }
 
   function addToQueue(track) {
     if (!track) return;
+    if (deviceRestricted()) { toast(restrictedWhy("queue changes"), "error"); return; }
     if (demo) {
       demoQueue.push(track.id);
+      syncDemoQueue();
       toast("Added to queue · " + track.title);
-      if (state.drawerTab === "queue") renderQueue();
+      renderQueue();
       return;
     }
     json("POST", "/api/player/queue", { uri: track.uri }).then(function (got) {
-      if (got && got.ok) toast("Added to queue · " + track.title);
-      else banner((got && got.error) || "Could not add that to the queue.");
-      if (state.drawerTab === "queue") setTimeout(loadQueue, 600);
+      if (got && got.ok) {
+        toast("Added to queue · " + track.title);
+        /* Show it immediately (optimistic), then reconcile with Spotify. */
+        if (state.queue && state.queue.ok) {
+          state.queue.queue = (state.queue.queue || []).concat([track]);
+          renderQueue();
+        }
+        setTimeout(loadQueue, 600);
+      } else {
+        commandFailed((got && got.error) || "Could not add that to the queue.");
+      }
     });
   }
 
@@ -859,14 +1026,18 @@
       drawer.style.top = "";
       spot.classList.remove("is-drawer");
       spot.classList.remove("is-lyrics");
+      /* Wide: lyrics live ONLY in the right-pane Lyrics tab. The left-pane lyrics
+         stage and compact mini header are always hidden here, on every tab. */
+      $("mini-header").hidden = true;
+      $("lyrics-panel").hidden = true;
     } else {
       drawer.hidden = !state.drawerOpen;
       spot.classList.toggle("is-drawer", state.drawerOpen);
       placeDrawer();
       var lyr = state.lyricsOpen && !state.drawerOpen;
-    spot.classList.toggle("is-lyrics", lyr);
-    $("mini-header").hidden = !lyr;
-    $("lyrics-panel").hidden = !lyr;
+      spot.classList.toggle("is-lyrics", lyr);
+      $("mini-header").hidden = !lyr;
+      $("lyrics-panel").hidden = !lyr;
     }
     var libOn = wide ? state.drawerTab !== "lyrics" : state.drawerOpen;
     ["library-btn", "library-btn-mini"].forEach(function (id) {
@@ -890,6 +1061,7 @@
   }
 
   function setDrawerTab(tab) {
+    if (tab === "lyrics" && state.drawerTab !== "lyrics") state.lyricsReturnTab = state.drawerTab || "library";
     state.drawerTab = tab;
     if (!isWide()) {
       if (tab === "lyrics") { state.drawerOpen = false; state.lyricsOpen = true; }
@@ -964,10 +1136,20 @@
     row.setAttribute("role", "listitem");
     row._track = t;
     var cur = currentItem();
-    var playing = cur && ((cur.id && cur.id === t.id) || (!cur.id && cur.title === t.title));
+    var same = !!(cur && ((cur.id && cur.id === t.id) || (!cur.id && cur.title === t.title)));
+    /* A NEXT UP entry is never "currently playing", even when it is the same song. */
+    var playing = same && !opts.queueNext;
+    if (opts.queueNow) playing = true;
+    if (opts.queueNext || opts.queueNow) row.classList.add("is-queue-row");
     if (playing) {
       row.classList.add("is-playing");
       if (!(state.player && state.player.is_playing)) row.classList.add("is-paused");
+    }
+    if (opts.queueNext) {
+      var pos = document.createElement("span");
+      pos.className = "tr-pos";
+      pos.textContent = String(opts.position || "");
+      row.appendChild(pos);
     }
     var thumb = document.createElement("div");
     thumb.className = "tr-thumb";
@@ -983,6 +1165,11 @@
       eq.className = "tr-eq";
       eq.innerHTML = "<i></i><i></i><i></i>";
       thumb.appendChild(eq);
+    } else {
+      var hov = document.createElement("div");
+      hov.className = "tr-play-hint";
+      hov.innerHTML = icon("play");
+      thumb.appendChild(hov);
     }
     var meta = document.createElement("div");
     meta.className = "tr-meta";
@@ -999,29 +1186,49 @@
     dur.textContent = t.duration_ms ? fmt(t.duration_ms) : "";
     var actions = document.createElement("div");
     actions.className = "tr-actions";
-    if (!playing) {
-      var pb = document.createElement("button");
-      pb.type = "button";
-      pb.className = "mini-ic-btn";
-      pb.setAttribute("aria-label", "Play " + t.title);
-      pb.setAttribute("data-rw-tip", "Play");
-      pb.innerHTML = icon("play");
-      pb.addEventListener("click", function (e) { e.stopPropagation(); playTrack(t, opts.context); });
-      actions.appendChild(pb);
+    var play = function () {
+      if (opts.queueNext) playQueued(t, (opts.position || 1) - 1);
+      else if (opts.queueNow) { if (!playing || !(state.player && state.player.is_playing)) togglePlay(); }
+      else playTrack(t, opts.context);
+    };
+    if (!opts.queueNow) {
+      /* Subtle, always-visible queue action (Rosewood shared SVG icon). Queue rows
+         themselves never offer "Add to queue" again. */
+      if (!opts.queueNext) {
+        var qb = document.createElement("button");
+        qb.type = "button";
+        qb.className = "mini-ic-btn tr-queue-btn";
+        qb.setAttribute("aria-label", "Add " + t.title + " to queue");
+        qb.setAttribute("data-rw-tip", "Add to queue");
+        qb.innerHTML = icon("queue-add");
+        qb.addEventListener("click", function (e) { e.stopPropagation(); addToQueue(t); });
+        actions.appendChild(qb);
+      } else {
+        var pb = document.createElement("button");
+        pb.type = "button";
+        pb.className = "mini-ic-btn tr-queue-btn";
+        pb.setAttribute("aria-label", "Play " + t.title + " now");
+        pb.setAttribute("data-rw-tip", "Play now");
+        pb.innerHTML = icon("play");
+        pb.addEventListener("click", function (e) { e.stopPropagation(); play(); });
+        actions.appendChild(pb);
+      }
     }
-    var qb = document.createElement("button");
-    qb.type = "button";
-    qb.className = "mini-ic-btn";
-    qb.setAttribute("aria-label", "Add " + t.title + " to queue");
-    qb.setAttribute("data-rw-tip", "Add to queue");
-    qb.innerHTML = icon("queue-add");
-    qb.addEventListener("click", function (e) { e.stopPropagation(); addToQueue(t); });
-    actions.appendChild(qb);
     row.appendChild(thumb);
     row.appendChild(meta);
     row.appendChild(dur);
     row.appendChild(actions);
-    row.addEventListener("dblclick", function () { playTrack(t, opts.context); });
+    row.classList.add("is-clickable");
+    row.setAttribute("tabindex", "0");
+    row.setAttribute("aria-label", (opts.queueNow ? "" : "Play ") + (t.title || ""));
+    row.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("button")) return;
+      play();
+    });
+    row.addEventListener("keydown", function (e) {
+      if (e.target !== row) return;
+      if (e.key === "Enter") { e.preventDefault(); play(); }
+    });
     return row;
   }
 
@@ -1057,6 +1264,7 @@
       var row = rows[i];
       var t = row._track;
       if (!t) continue;
+      if (row.classList.contains("is-queue-row")) continue;
       var playing = cur && ((cur.id && cur.id === t.id) || (!cur.id && cur.title === t.title));
       var was = row.classList.contains("is-playing");
       if (!!playing !== was) {
@@ -1084,7 +1292,7 @@
 
   function loadPlaylists() {
     if (demo) {
-      state.playlists = DEMO_PLAYLISTS.map(function (p) { return { id: p.id, name: p.name, liked: p.liked }; });
+      state.playlists = DEMO_PLAYLISTS.map(function (p) { return { id: p.id, name: p.name, liked: p.liked, total: p.tracks.length }; });
       return Promise.resolve(state.playlists);
     }
     return json("GET", "/api/library/playlists").then(function (got) {
@@ -1116,22 +1324,92 @@
     });
   }
 
-  function renderChips() {
-    var row = $("chip-row");
-    row.innerHTML = "";
-    (state.playlists || []).forEach(function (p) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "f-chip" + (!state.openPlaylist && !state.searchQuery && state.chip === p.id ? " is-active" : "");
-      b.textContent = p.name;
-      b.addEventListener("click", function () {
-        state.chip = p.id;
-        state.openPlaylist = null;
-        clearSearch(false);
-        renderLibrary();
-      });
-      row.appendChild(b);
-    });
+  function playlistCountText(p, n) {
+    if (n === null || n === undefined || n === "") return "";
+    n = Number(n);
+    if (!isFinite(n)) return "";
+    return n + (n === 1 ? " song" : " songs");
+  }
+
+  function playlistArtFor(p) {
+    if (p.art) return p.art;
+    if (demo) {
+      var d = DEMO_PLAYLISTS.filter(function (x) { return x.id === p.id; })[0];
+      if (d && d.tracks && d.tracks.length) { var t = demoTrack(d.tracks[0]); if (t && !p.liked) return t.art; }
+    }
+    return "";
+  }
+
+  function playlistCard(p) {
+    var row = document.createElement("div");
+    row.className = "pl-card" + (p.liked ? " is-liked" : "");
+    row.setAttribute("role", "listitem");
+    row.setAttribute("tabindex", "0");
+    var cover = document.createElement("div");
+    cover.className = "pl-card-cover";
+    var art = playlistArtFor(p);
+    if (p.liked) cover.innerHTML = icon("heart");
+    else if (art) { var im = document.createElement("img"); im.src = art; im.alt = ""; cover.appendChild(im); }
+    else cover.innerHTML = icon("library");
+    var meta = document.createElement("div");
+    meta.className = "pl-card-meta";
+    var nm = document.createElement("div");
+    nm.className = "pl-card-name";
+    nm.textContent = p.name;
+    var sub = document.createElement("div");
+    sub.className = "pl-card-sub";
+    var total = p.liked ? p.total : (p.total !== undefined ? p.total : (demo ? ((DEMO_PLAYLISTS.filter(function (x) { return x.id === p.id; })[0] || {}).tracks || []).length : undefined));
+    var bits = [];
+    var c = playlistCountText(p, total);
+    if (c) bits.push(c);
+    bits.push(p.liked ? "Pinned" : (p.owner ? "Playlist · " + p.owner : "Playlist"));
+    sub.textContent = bits.join(" · ");
+    meta.appendChild(nm);
+    meta.appendChild(sub);
+    var go = document.createElement("span");
+    go.className = "pl-card-go";
+    go.innerHTML = icon("back");
+    row.appendChild(cover);
+    row.appendChild(meta);
+    row.appendChild(go);
+    var open = function () { openPlaylistView(p); };
+    row.addEventListener("click", open);
+    row.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    return row;
+  }
+
+  function sortedPlaylists() {
+    var list = (state.playlists || []).slice();
+    list.sort(function (a, b) { return (b.liked ? 1 : 0) - (a.liked ? 1 : 0); });
+    return list;
+  }
+
+  function renderPlaylistBrowser() {
+    var list = $("track-list");
+    list.innerHTML = "";
+    list.classList.add("is-browser");
+    sortedPlaylists().forEach(function (p) { list.appendChild(playlistCard(p)); });
+    var n = (state.playlists || []).filter(function (p) { return !p.liked; }).length;
+    $("pl-browser-count").textContent = n ? (n + (n === 1 ? " playlist" : " playlists")) : "";
+  }
+
+  function paintDetailHeader(p) {
+    var cover = $("pl-cover");
+    cover.innerHTML = "";
+    cover.classList.toggle("is-liked", !!p.liked);
+    var art = playlistArtFor(p);
+    if (p.liked) cover.innerHTML = icon("heart");
+    else if (art) { var im = document.createElement("img"); im.src = art; im.alt = ""; cover.appendChild(im); }
+    else cover.innerHTML = icon("library");
+    $("list-title").textContent = p.name;
+    $("pl-kicker").textContent = p.liked ? "Liked Songs" : (p.owner ? "Playlist · " + p.owner : "Playlist");
+    var total = p.total;
+    if ((total === undefined || total === null) && demo) {
+      var d = DEMO_PLAYLISTS.filter(function (x) { return x.id === p.id; })[0];
+      if (d) total = d.tracks.length;
+    }
+    $("pl-count").textContent = playlistCountText(p, total);
+    $("pl-count").hidden = total === undefined || total === null;
   }
 
   function fillTracks(list, tracks, context) {
@@ -1151,47 +1429,74 @@
     var list = $("track-list");
     var head = $("list-head");
     var noteEl = $("list-note");
+    var label = $("pl-browser-label");
     note(noteEl, "");
+    list.classList.remove("is-browser");
     var q = state.searchQuery.trim();
     $("search-clear").hidden = !q;
     $("search-kbd").hidden = !!q;
     var ready = state.playlists ? Promise.resolve(state.playlists) : loadPlaylists();
     ready.then(function () {
-      renderChips();
       if (q) {
         head.hidden = true;
-        $("chip-row").hidden = true;
+        label.hidden = true;
         return runSearch(q);
       }
-      $("chip-row").hidden = false;
       if (state.openPlaylist) {
         head.hidden = false;
-        $("list-title").textContent = state.openPlaylist.name;
-        $("chip-row").hidden = true;
+        label.hidden = true;
+        paintDetailHeader(state.openPlaylist);
         return loadList(state.openPlaylist.id).then(function (got) {
+          if (state.openPlaylist === null || state.searchQuery.trim()) return;
           var prob = libraryProblem(got);
           if (prob) { list.innerHTML = ""; note(noteEl, prob.text, prob.action); return; }
           fillTracks(list, got.tracks, state.openPlaylist.uri);
-          if (!got.tracks || !got.tracks.length) note(noteEl, "This playlist is empty.");
+          if ((got.total !== undefined && got.total !== null) && !$("pl-count").textContent) {
+            $("pl-count").textContent = playlistCountText(state.openPlaylist, got.total);
+            $("pl-count").hidden = false;
+          }
+          if (!got.tracks || !got.tracks.length) note(noteEl, state.openPlaylist.liked ? "No Liked Songs yet." : "This playlist is empty.");
         });
       }
       head.hidden = true;
       var prob0 = libraryProblem(state.libraryError);
-      return loadList(state.chip).then(function (got) {
-        var prob = libraryProblem(got) || prob0;
-        var ctx = null;
-        (state.playlists || []).forEach(function (p) { if (p.id === state.chip) ctx = p.uri; });
-        if (prob && !(got && got.ok)) { list.innerHTML = ""; note(noteEl, prob.text, prob.action); return; }
-        fillTracks(list, got && got.tracks, ctx);
-        if (got && got.ok && (!got.tracks || !got.tracks.length)) note(noteEl, state.chip === "liked" ? "No Liked Songs yet." : "This playlist is empty.");
-      });
+      label.hidden = false;
+      renderPlaylistBrowser();
+      if (prob0) note(noteEl, prob0.text, prob0.action);
     });
   }
 
   function openPlaylistView(p) {
     state.openPlaylist = p;
     state.chip = p.id;
+    if (state.searchQuery) clearSearch(false);
     renderLibrary();
+    $("track-list").scrollTop = 0;
+  }
+
+  function playPlaylist(p, shuffle) {
+    if (!p) return;
+    if (deviceRestricted()) { toast(restrictedWhy("playback control"), "error"); return; }
+    if (demo) {
+      var d = DEMO_PLAYLISTS.filter(function (x) { return x.id === p.id; })[0];
+      var ids = d ? d.tracks.slice() : [];
+      if (!ids.length) return;
+      if (shuffle) ids.sort(function () { return Math.random() - 0.5; });
+      demoSetTrack(ids[0], false);
+      demoQueue = ids.slice(1).concat(demoQueue.filter(function (id) { return ids.indexOf(id) < 0; })).slice(0, 8);
+      syncDemoQueue();
+      toast((shuffle ? "Shuffling · " : "Playing · ") + p.name);
+      return;
+    }
+    var start = function () {
+      var body = p.liked ? { liked: true, shuffle: !!shuffle } : { context_uri: p.uri };
+      if (!p.liked && !p.uri) { toast("This playlist cannot be played from here.", "error"); return; }
+      act("POST", "/api/player/play", body).then(function (got) {
+        if (!got || got.ok !== false) toast((shuffle ? "Shuffling · " : "Playing · ") + p.name);
+        refreshQueueSoon(700);
+      });
+    };
+    json("PUT", "/api/player/shuffle", { state: !!shuffle }).then(start, start);
   }
 
   function runSearch(q) {
@@ -1228,7 +1533,7 @@
 
   function loadQueue() {
     if (demo) {
-      state.queue = { ok: true, current: DEMO_TRACK.item, queue: demoQueue.map(demoTrack) };
+      syncDemoQueue();
       renderQueue();
       return Promise.resolve();
     }
@@ -1249,9 +1554,9 @@
     var prob = libraryProblem(q);
     if (prob) { note(noteEl, prob.text, prob.action); return; }
     var cur = (q && q.current) || currentItem();
-    if (cur) now.appendChild(trackRow(cur));
+    if (cur) now.appendChild(trackRow(cur, { queueNow: true }));
     var rows = (q && q.queue) || [];
-    rows.forEach(function (t) { list.appendChild(trackRow(t)); });
+    rows.forEach(function (t, i) { list.appendChild(trackRow(t, { queueNext: true, position: i + 1 })); });
     if (!rows.length) note(noteEl, cur ? "Nothing else is queued." : "Nothing is playing.");
   }
 
@@ -1286,8 +1591,9 @@
       var active = !!(d.is_active || (cur && cur.id === d.id));
       b.setAttribute("aria-checked", active ? "true" : "false");
       if (active) b.classList.add("is-active");
-      b.innerHTML = icon(deviceIcon(d)) + '<span class="dev-name"></span>' + (active ? '<span class="chk">' + icon("check") + "</span>" : "");
+      b.innerHTML = icon(deviceIcon(d)) + '<span class="dev-name"></span>' + (d.is_restricted ? '<span class="dev-restricted">restricted</span>' : "") + (active ? '<span class="chk">' + icon("check") + "</span>" : "");
       b.querySelector(".dev-name").textContent = d.name;
+      if (d.is_restricted) b.setAttribute("data-rw-tip", d.name + " blocks remote control from the Spotify Web API");
       b.addEventListener("click", function () {
         closeDevicePop();
         if (!d.id) return;
@@ -1548,14 +1854,22 @@
     });
   });
   $("play").addEventListener("click", togglePlay);
-  $("prev").addEventListener("click", function () { act("POST", "/api/player/previous", {}); });
-  $("next").addEventListener("click", function () { act("POST", "/api/player/next", {}); });
+  function skipTrack(dir) {
+    if (dir > 0 ? guardControl("next", "skipping") : guardControl("prev", "skipping")) return;
+    act("POST", dir > 0 ? "/api/player/next" : "/api/player/previous", {}).then(function () {
+      /* Keep NOW PLAYING / NEXT UP in sync right after a skip. */
+      setTimeout(loadQueue, demo ? 0 : 650);
+    });
+  }
+  $("prev").addEventListener("click", function () { skipTrack(-1); });
+  $("next").addEventListener("click", function () { skipTrack(1); });
   $("volume").addEventListener("input", function () {
     state.volumeLock = true;
     $("volume-val").textContent = $("volume").value;
     paintVol($("volume").value);
   });
   $("volume").addEventListener("change", function () {
+    if (guardControl("volume", "volume")) { state.volumeLock = false; refreshPlayer(); return; }
     var pct = Number($("volume").value);
     if (pct > 0) state.lastVolume = pct;
     act("PUT", "/api/player/volume", { percent: pct }).then(function () { state.volumeLock = false; });
@@ -1587,7 +1901,10 @@
   ["library", "lyrics", "queue"].forEach(function (t) {
     $("tab-" + t).addEventListener("click", function () { setDrawerTab(t); });
   });
-  $("list-back").addEventListener("click", function () { state.openPlaylist = null; renderLibrary(); });
+  $("list-back").addEventListener("click", function () { state.openPlaylist = null; renderLibrary(); $("track-list").scrollTop = 0; });
+  $("pl-play").addEventListener("click", function () { playPlaylist(state.openPlaylist, false); });
+  $("pl-shuffle").addEventListener("click", function () { playPlaylist(state.openPlaylist, true); });
+  $("banner-close").addEventListener("click", function () { banner(""); });
   $("search-input").addEventListener("input", function () {
     state.searchQuery = $("search-input").value;
     if (state.searchTimer) clearTimeout(state.searchTimer);
@@ -1675,10 +1992,10 @@
       togglePlay();
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
-      act("POST", "/api/player/previous", {});
+      skipTrack(-1);
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
-      act("POST", "/api/player/next", {});
+      skipTrack(1);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setVolume(Number($("volume").value) + 5);
@@ -1712,6 +2029,7 @@
       }
     }
     placeDrawer();
+    placeToast();
     closeCtx();
     closeDevicePop();
     if (state.settingsOpen) placeSettings();

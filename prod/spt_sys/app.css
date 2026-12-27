@@ -631,7 +631,7 @@ html[data-rw-framed="true"] [data-rw-standalone-header] { display: none !importa
 }
 
 /* Settings open: hide the preview pill so it never peeks over the popover edge */
-body:has(.settings-pop:not([hidden])) .demo-pill { visibility: hidden; }
+body:has(.settings-pop:not([hidden])) .demo-pill-row { visibility: hidden; }
 .settings-pop .pop-close { color: var(--ov-ink); opacity: 0.72; }
 .settings-pop .pop-close:hover { opacity: 1; }
 
@@ -695,3 +695,170 @@ body { background: var(--ambient) fixed, var(--canvas-bg); }
 .play-btn { background: var(--play-grad); box-shadow: var(--play-rim), var(--cta-shadow); }
 .scrub-fill { background: var(--scrub-grad); }
 .scrub-thumb { background: var(--thumb-grad); box-shadow: 0 0 0 2.5px var(--canvas-bg), inset 0 0.5px 0 rgba(255, 255, 255, 0.55); }
+
+/* ======================================================================
+   v0.2.1 — bug fixes + Playlist Browser + Rosewood polish
+   ====================================================================== */
+
+/* Persistent notice: in flow, dismissible, never overlaps art */
+.banner { display: flex; align-items: center; gap: 10px; position: relative; z-index: 2; }
+.banner #banner-text { flex: 1 1 auto; min-width: 0; }
+.banner-close {
+  flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--ink-soft); display: inline-flex; align-items: center; justify-content: center;
+}
+.banner-close:hover { background: var(--ic-hover); color: var(--ink); }
+.banner-close svg.ic { width: 13px; height: 13px; }
+
+/* Preview pill sits in its own slim flow row under the util row, so it never
+   slides behind the album art and never squeezes the album kicker / device pill */
+.demo-pill-row { flex: 0 0 auto; display: flex; justify-content: center; padding-top: 6px; }
+.demo-pill-row .demo-pill { position: static; transform: none; }
+.spot.is-lyrics .demo-pill-row, .spot.is-drawer .demo-pill-row { display: none; }
+.spot-util-row .album-kicker { flex: 1 1 auto; }
+
+/* Wide: left-pane lyrics NEVER render, whatever tab is open */
+@media (min-width: 660px) {
+  .col-player .lyrics-stage, .col-player #lyrics-panel, .col-player .mini-header { display: none !important; }
+  .spot.is-lyrics .player-stage { display: flex !important; }
+}
+
+/* Toast: top-right (placed by JS), never over volume readout or bottom rows */
+.rw-toast {
+  left: auto; right: 16px; top: 54px; bottom: auto; transform: none;
+  max-width: min(320px, calc(100vw - 24px));
+  white-space: normal; text-align: left; line-height: 1.35;
+  border-radius: 10px; padding: 7px 12px;
+  animation: toastin 160ms ease-out;
+}
+.rw-toast.is-error { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.rw-toast.is-error::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 999px;
+  background: var(--danger); margin-right: 7px; vertical-align: 1px;
+}
+@keyframes toastin { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Restricted / disallowed controls: cleanly disabled, still hoverable for the tooltip */
+.is-blocked { opacity: 0.38; cursor: not-allowed !important; filter: saturate(0.4); }
+.vol-row.is-blocked .vol-ic, .vol-row.is-blocked .vol-num { opacity: 0.45; }
+.scrub-wrap.is-blocked .scrub-fill { opacity: 0.6; }
+.dev-inline-pill.is-restricted { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.dev-inline-pill.is-restricted svg.ic { color: var(--danger); }
+.device-pop .dev-restricted {
+  font-family: var(--font-mono); font-size: 8.8px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--danger); padding: 1px 5px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+/* Track rows: single-click to play, subtle always-visible queue icon */
+.tr-row.is-clickable { cursor: pointer; }
+.tr-row.is-clickable:focus-visible { outline-offset: -2px; }
+.tr-play-hint {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 12, 18, 0.55); color: #F6E3B0; opacity: 0; transition: opacity 120ms ease;
+}
+.tr-play-hint svg.ic { width: 14px; height: 14px; }
+.tr-row.is-clickable:hover .tr-play-hint, .tr-row.is-clickable:focus-visible .tr-play-hint { opacity: 1; }
+.tr-actions { display: flex; align-items: center; gap: 4px; }
+.tr-row:hover .tr-dur, .tr-row:focus-within .tr-dur, .tr-row.is-ctx .tr-dur { display: inline; }
+.tr-queue-btn {
+  background: transparent; border-color: transparent; color: var(--mute);
+  opacity: 0.62; transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
+}
+.tr-row:hover .tr-queue-btn, .tr-row:focus-within .tr-queue-btn { opacity: 1; }
+.tr-queue-btn:hover { background: var(--accent-soft); border-color: transparent; color: var(--accent); opacity: 1; }
+.tr-pos {
+  flex: 0 0 18px; text-align: right; font-family: var(--font-mono); font-size: 10.5px;
+  color: var(--mute); font-variant-numeric: tabular-nums;
+}
+.tr-row.is-queue-row { gap: 10px; }
+
+/* Playlist browser */
+.pl-browser-label {
+  display: flex; align-items: baseline; justify-content: space-between; flex: 0 0 auto;
+  padding: 0 4px; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.13em;
+  text-transform: uppercase; color: var(--mute);
+}
+.track-list.is-browser { gap: 4px; }
+.pl-card {
+  display: flex; align-items: center; gap: 12px; padding: 7px 10px 7px 7px; border-radius: 11px;
+  cursor: pointer; border: 1px solid transparent; transition: background 120ms ease, border-color 120ms ease;
+}
+.pl-card:hover { background: var(--row-hover); border-color: var(--row-div); }
+.pl-card:focus-visible { outline: 2px solid var(--accent-edge); outline-offset: -2px; }
+.pl-card-cover {
+  width: 42px; height: 42px; flex: 0 0 42px; border-radius: 8px; overflow: hidden; position: relative;
+  display: flex; align-items: center; justify-content: center; background: var(--well-bg);
+  box-shadow: var(--art-mini-shadow); color: var(--accent);
+}
+.pl-card-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pl-card-cover svg.ic { width: 18px; height: 18px; }
+.pl-card.is-liked .pl-card-cover {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 85%, #ffffff) 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 70%, #3a2608) 100%);
+  color: #FFF8EA;
+}
+.pl-card.is-liked .pl-card-cover svg.ic { fill: currentColor; stroke: none; }
+.pl-card-meta { flex: 1; min-width: 0; }
+.pl-card-name { font-size: 12.8px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-card-sub { font-size: 11px; color: var(--mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-card-go { color: var(--mute); opacity: 0; transition: opacity 120ms ease, transform 120ms ease; display: inline-flex; transform: translateX(-3px); }
+.pl-card-go svg.ic { width: 15px; height: 15px; transform: rotate(180deg); }
+.pl-card:hover .pl-card-go, .pl-card:focus-visible .pl-card-go { opacity: 0.9; transform: none; color: var(--accent); }
+
+/* Playlist detail header */
+.pl-detail { flex-direction: column; align-items: stretch; gap: 10px; }
+.pl-detail .pl-back { align-self: flex-start; height: 26px; padding: 0 9px 0 5px; border-color: transparent; }
+.pl-hero { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 0 2px 4px; }
+.pl-cover {
+  width: 76px; height: 76px; flex: 0 0 76px; border-radius: 11px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; background: var(--well-bg);
+  box-shadow: var(--art-shadow); color: var(--accent);
+}
+.pl-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pl-cover svg.ic { width: 28px; height: 28px; }
+.pl-cover.is-liked {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 85%, #ffffff) 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 70%, #3a2608) 100%);
+  color: #FFF8EA;
+}
+.pl-cover.is-liked svg.ic { fill: currentColor; stroke: none; }
+.pl-hero-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pl-kicker { font-family: var(--font-mono); font-size: 9.2px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-detail .list-title { font-size: 18px; letter-spacing: -0.02em; line-height: 1.2; }
+.pl-count { font-size: 11.5px; color: var(--ink-soft); }
+.pl-hero-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.pl-play {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px 0 11px; border-radius: 999px;
+  border: 1px solid var(--cta-bg); background: var(--cta-bg); color: var(--cta-ink); font-weight: 600; font-size: 12px;
+  box-shadow: var(--cta-shadow);
+}
+.pl-play svg.ic { width: 13px; height: 13px; }
+.pl-shuffle { height: 30px; border-radius: 999px; padding: 0 12px 0 10px; }
+.pl-shuffle svg.ic { width: 14px; height: 14px; }
+@media (max-width: 659.98px) {
+  .pl-cover { width: 64px; height: 64px; flex-basis: 64px; }
+  .pl-detail .list-title { font-size: 16px; }
+}
+
+/* Wide settings gear: crisp and legible */
+#settings-btn-wide { color: var(--ic-ink); opacity: 1; }
+#settings-btn-wide svg.ic { stroke-width: 1.9; }
+
+/* Compact segmented tabs use the same SVG icons as wide */
+@media (max-width: 659.98px) {
+  .seg-tab svg.ic { display: block; width: 13px; height: 13px; }
+  .seg-tab { gap: 4px; padding: 5px 6px; }
+}
+
+/* Light skins (Solar Alabaster / VOSS): soften heavy boxy outlines into warm hairlines */
+:root:not([data-theme="DEX_DARK"]) .seg-tabs {
+  border-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--well-bg) 70%, var(--rail-bg));
+  box-shadow: inset 0 1px 2px rgba(110, 94, 70, 0.06);
+}
+:root:not([data-theme="DEX_DARK"]) .search-well {
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 1px 2px rgba(110, 94, 70, 0.05);
+}
+:root:not([data-theme="DEX_DARK"]) .kbd-hint { border-color: color-mix(in srgb, var(--accent) 18%, transparent); }
+:root:not([data-theme="DEX_DARK"]) .dev-inline-pill { border-color: color-mix(in srgb, var(--accent) 18%, transparent); }
+:root:not([data-theme="DEX_DARK"]) .quiet-btn { border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+:root:not([data-theme="DEX_DARK"]) .pl-card:hover { border-color: color-mix(in srgb, var(--accent) 16%, transparent); }

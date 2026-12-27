@@ -8,6 +8,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import random
 import re
 import secrets
 import sys
@@ -377,6 +378,16 @@ def art_url(item: dict[str, Any]) -> str:
     return ranked[0][2] if ranked else ""
 
 
+def _disallows(actions: Any) -> dict[str, bool]:
+    """Spotify playback `actions.disallows`: which remote controls this device refuses right now."""
+    out: dict[str, bool] = {}
+    if isinstance(actions, dict) and isinstance(actions.get("disallows"), dict):
+        for k, v in actions["disallows"].items():
+            if v:
+                out[str(k)] = True
+    return out
+
+
 def public_player(raw: dict[str, Any]) -> dict[str, Any]:
     if not raw.get("ok"):
         return raw
@@ -409,6 +420,8 @@ def public_player(raw: dict[str, Any]) -> dict[str, Any]:
             "type": str(dev.get("type") or ""),
             "volume_percent": volume,
             "is_active": bool(dev.get("is_active")),
+            "is_restricted": bool(dev.get("is_restricted")),
+            "supports_volume": dev.get("supports_volume") is not False,
         }
     try:
         progress = int(raw.get("progress_ms") or 0)
@@ -433,6 +446,7 @@ def public_player(raw: dict[str, Any]) -> dict[str, Any]:
         "device": device,
         "shuffle": bool(raw.get("shuffle_state")),
         "repeat": str(raw.get("repeat_state") or "off"),
+        "disallows": _disallows(raw.get("actions")),
     }
 
 
@@ -1297,6 +1311,24 @@ class Handler(BaseHTTPRequestHandler):
                     payload = {"context_uri": context, "offset": {"uri": uri}}
                 else:
                     payload = {"uris": [uri]}
+            elif body.get("liked"):
+                liked = api("GET", "/me/tracks", None, {"limit": "50"})
+                if not liked.get("ok"):
+                    self._json(400, liked)
+                    return
+                uris = [
+                    str(t.get("uri"))
+                    for t in _rows_from_items(liked.get("items"))
+                    if t.get("uri")
+                ]
+                if body.get("shuffle"):
+                    random.shuffle(uris)
+                if not uris:
+                    self._json(400, {"ok": False, "error": "no Liked Songs to play"})
+                    return
+                got = api("PUT", "/me/player/play", {"uris": uris[:50]}, q or None)
+                self._json(200 if got.get("ok") else 400, got)
+                return
             elif context:
                 if not _CONTEXT_URI.match(context):
                     self._json(400, {"ok": False, "error": "that is not a playable Spotify playlist"})
@@ -1354,6 +1386,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             q = {"position_ms": str(max(0, ms))}
             got = api("PUT", "/me/player/seek", None, q)
+            self._json(200 if got.get("ok") else 400, got)
+            return
+        if path == "/api/player/shuffle":
+            state = "true" if body.get("state", True) else "false"
+            got = api("PUT", "/me/player/shuffle", None, {"state": state})
             self._json(200 if got.get("ok") else 400, got)
             return
         if path == "/api/player/device":

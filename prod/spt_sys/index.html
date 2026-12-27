@@ -34,6 +34,7 @@
     <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4"/><path d="M10 8.5 13.5 12 10 15.5"/><path d="M13.5 12h-9"/></symbol>
     <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="14.5" r="3.5"/><path d="m10.6 12 8-8"/><path d="m15.5 7 2.2 2.2"/><path d="m17.8 4.7 2 2"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M11 17.8h2"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3.2c1.4 0 2.6.7 3.4 1.8l2.8 4.4c.8 1.1 2 1.8 3.4 1.8H20"/><path d="M4 17h3.2c1.4 0 2.6-.7 3.4-1.8l.9-1.4"/><path d="M14.2 8.6c.7-.9 1.7-1.6 2.9-1.6H20"/><path d="m17.5 4.5 2.5 2.5-2.5 2.5"/><path d="m17.5 12.5 2.5 2.5-2.5 2.5"/></symbol>
     <symbol id="i-computer" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="11" rx="1.8"/><path d="M9 19.5h6M12 16v3.5"/></symbol>
   </svg>
 
@@ -48,7 +49,11 @@
       </div>
     </header>
 
-    <p id="banner" class="banner" role="status" hidden></p>
+    <!-- Persistent notices only (e.g. session ended). Transient command failures use the auto-dismissing toast. -->
+    <div id="banner" class="banner" role="status" hidden>
+      <span id="banner-text"></span>
+      <button type="button" class="banner-close" id="banner-close" aria-label="Dismiss notice" data-rw-tip="Dismiss"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
 
     <section id="view-setup" class="view gate" hidden>
       <p class="kicker"><span class="live-dot is-idle"></span>POCKET SPOTIFY REMOTE</p>
@@ -105,6 +110,7 @@
             </button>
           </div>
         </div>
+        <div class="demo-pill-row" id="demo-pill-row" hidden><span class="demo-pill" id="demo-pill">Preview · pretend data</span></div>
 
         <!-- Compact lyrics mode: pinned mini album cover -->
         <div class="mini-header" id="mini-header" hidden>
@@ -127,7 +133,6 @@
         </div>
 
         <div class="player-stage" id="player-stage">
-          <span class="demo-pill" id="demo-pill" hidden>Preview · pretend data</span>
           <div class="art-stage">
             <div class="art-sleeve" id="art-sleeve">
               <img id="art" alt="" hidden>
@@ -211,14 +216,25 @@
           <div class="search-well">
             <span class="search-ic"><svg class="ic"><use href="#i-search"/></svg></span>
             <input id="search-input" type="search" autocomplete="off" spellcheck="true" placeholder="Search tracks, artists, playlists…" aria-label="Search tracks, artists, playlists">
-            <kbd class="kbd-hint" id="search-kbd">P</kbd>
+            <kbd class="kbd-hint" id="search-kbd">/</kbd>
             <button type="button" class="search-clear" id="search-clear" aria-label="Clear search" data-rw-tip="Clear search" hidden><svg class="ic"><use href="#i-close"/></svg></button>
           </div>
-          <div class="chip-row" id="chip-row" role="group" aria-label="Playlists"></div>
-          <div class="list-head" id="list-head" hidden>
-            <button type="button" class="quiet-btn" id="list-back"><svg class="ic"><use href="#i-back"/></svg>Playlists</button>
-            <span class="list-title" id="list-title"></span>
+          <div class="list-head pl-detail" id="list-head" hidden>
+            <button type="button" class="quiet-btn pl-back" id="list-back" data-rw-tip="Back to Playlists"><svg class="ic"><use href="#i-back"/></svg>Playlists</button>
+            <div class="pl-hero">
+              <div class="pl-cover" id="pl-cover" aria-hidden="true"></div>
+              <div class="pl-hero-meta">
+                <span class="pl-kicker" id="pl-kicker">Playlist</span>
+                <span class="list-title" id="list-title"></span>
+                <span class="pl-count" id="pl-count"></span>
+                <div class="pl-hero-actions">
+                  <button type="button" class="pl-play" id="pl-play"><svg class="ic"><use href="#i-play"/></svg>Play</button>
+                  <button type="button" class="quiet-btn pl-shuffle" id="pl-shuffle"><svg class="ic"><use href="#i-shuffle"/></svg>Shuffle</button>
+                </div>
+              </div>
+            </div>
           </div>
+          <div class="pl-browser-label" id="pl-browser-label"><span>Your playlists</span><span id="pl-browser-count"></span></div>
           <div class="track-list" id="track-list" role="list"></div>
           <p class="list-note" id="list-note" hidden></p>
         </div>
