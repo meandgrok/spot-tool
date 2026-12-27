@@ -633,3 +633,54 @@ body:has(.settings-pop:not([hidden])) .demo-pill { visibility: hidden; }
 
 .settings-pop .uri-row code { font-size: 10px; padding: 6px 7px; letter-spacing: -0.01em; }
 .settings-pop .uri-row .quiet-btn { padding: 0 8px; }
+
+/* ---- Posh gradient pass (Kitten, Dec 27 2026): quiet velvet depth, satin jewelry ---- */
+:root {
+  /* Orbital Obsidian: faint warm brass glow behind the art, cool indigo velvet at the edges and foot */
+  --ambient:
+    radial-gradient(120% 62% at 50% 30%, color-mix(in srgb, var(--accent) 15%, transparent) 0%, color-mix(in srgb, var(--accent) 6%, transparent) 40%, transparent 68%),
+    radial-gradient(90% 55% at 8% 0%, rgba(96, 104, 168, 0.16) 0%, transparent 70%),
+    radial-gradient(110% 70% at 100% 100%, rgba(70, 64, 120, 0.17) 0%, transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--canvas-bg) 86%, #2a2f4a) 0%, var(--canvas-bg) 45%, color-mix(in srgb, var(--canvas-bg) 78%, #000000) 100%);
+  --ambient-rail:
+    radial-gradient(110% 60% at 60% 22%, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 66%),
+    radial-gradient(100% 70% at 100% 100%, rgba(70, 64, 120, 0.16) 0%, transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rail-bg) 86%, #2a2f4a) 0%, var(--rail-bg) 48%, color-mix(in srgb, var(--rail-bg) 78%, #000000) 100%);
+  /* Play button: brushed satin, lit from the top, with a delicate inner top rim */
+  --play-grad: linear-gradient(180deg,
+    color-mix(in srgb, var(--cta-bg) 84%, #ffffff) 0%,
+    var(--cta-bg) 46%,
+    color-mix(in srgb, var(--cta-bg) 88%, #000000) 100%);
+  --play-rim: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  /* Progress: burnished brass at the start, luminous champagne toward the playhead */
+  --scrub-grad: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 78%, #5a3a12) 0%,
+    var(--accent) 55%,
+    color-mix(in srgb, var(--accent) 62%, #ffffff) 100%);
+  --thumb-grad: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 45%, #ffffff) 0%, var(--accent) 55%, color-mix(in srgb, var(--accent) 80%, #5a3a12) 100%);
+}
+:root:not([data-theme="DEX_DARK"]) {
+  /* Solar Alabaster and VOSS: super-delicate warm paper sheen */
+  --ambient:
+    radial-gradient(110% 58% at 50% 28%, rgba(255, 253, 246, 0.95) 0%, rgba(255, 253, 246, 0.45) 40%, transparent 70%),
+    radial-gradient(90% 55% at 4% 0%, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--canvas-bg) 70%, #ffffff) 0%, color-mix(in srgb, var(--canvas-bg) 96%, #b89a62) 55%, color-mix(in srgb, var(--canvas-bg) 90%, #a8874e) 100%);
+  --ambient-rail:
+    radial-gradient(110% 60% at 55% 18%, rgba(255, 253, 246, 0.75) 0%, transparent 68%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rail-bg) 60%, #ffffff) 0%, color-mix(in srgb, var(--rail-bg) 95%, #b89a62) 55%, color-mix(in srgb, var(--rail-bg) 88%, #a8874e) 100%);
+  --play-grad: linear-gradient(180deg,
+    color-mix(in srgb, var(--cta-bg) 98%, #ffffff) 0%,
+    var(--cta-bg) 48%,
+    color-mix(in srgb, var(--cta-bg) 86%, #000000) 100%);
+  --play-rim: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(0, 0, 0, 0.20), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --scrub-grad: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 80%, #3a2608) 0%,
+    color-mix(in srgb, var(--accent) 92%, #000000) 55%,
+    color-mix(in srgb, var(--accent) 78%, #ffffff) 100%);
+}
+body { background: var(--ambient) fixed, var(--canvas-bg); }
+.col-player { background: var(--ambient) fixed, var(--canvas-bg); }
+.drawer { background: var(--ambient-rail) fixed, var(--rail-bg); }
+.play-btn { background: var(--play-grad); box-shadow: var(--play-rim), var(--cta-shadow); }
+.scrub-fill { background: var(--scrub-grad); }
+.scrub-thumb { background: var(--thumb-grad); box-shadow: 0 0 0 2.5px var(--canvas-bg), inset 0 0.5px 0 rgba(255, 255, 255, 0.55); }
