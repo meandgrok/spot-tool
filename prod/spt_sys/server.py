@@ -41,8 +41,13 @@ SCOPES = " ".join(
         "user-read-playback-state",
         "user-modify-playback-state",
         "user-read-currently-playing",
+        # Posh SPOT library drawer: playlists, Liked Songs, and search results.
+        "playlist-read-private",
+        "playlist-read-collaborative",
+        "user-library-read",
     )
 )
+LIBRARY_SCOPES = ("playlist-read-private", "playlist-read-collaborative", "user-library-read")
 CLIENT_ID_RE = __import__("re").compile(r"^[0-9a-fA-F]{32}$")
 
 _lock = threading.Lock()
@@ -512,6 +517,7 @@ def status_payload() -> dict[str, Any]:
         "signed_in": signed,
         "setup_needed": not cid,
         "csrf": csrf_token(),
+        **library_scope_state(),
     }
 
 
@@ -520,6 +526,192 @@ _LRC_TAG = re.compile(r"\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]")
 _LRC_OFFSET = re.compile(r"^\[offset:([+-]?\d+)\]\s*$", re.I)
 _LRC_META = re.compile(r"^\[(ar|ti|al|au|by|re|ve|length):", re.I)
 _CACHE_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+
+
+# ---------------------------------------------------------------- library drawer
+# Playlists / Liked Songs / Search / Queue. Read paths plus play-a-track and
+# add-to-queue, all through the same token + refresh logic as the player.
+
+_SPOTIFY_ID = re.compile(r"^[A-Za-z0-9]{10,40}$")
+_SPOTIFY_URI = re.compile(r"^spotify:(track|episode):[A-Za-z0-9]{10,40}$")
+_CONTEXT_URI = re.compile(r"^spotify:(playlist|album|artist|show):[A-Za-z0-9]{10,40}$")
+
+
+def granted_scopes() -> set[str]:
+    return set(str(load_tokens().get("scope") or "").split())
+
+
+def library_scope_state() -> dict[str, Any]:
+    have = granted_scopes()
+    signed = bool(load_tokens().get("access_token") or load_tokens().get("refresh_token"))
+    missing = [s for s in LIBRARY_SCOPES if s not in have] if signed and have else []
+    return {"library_scopes_ok": not missing, "missing_scopes": missing}
+
+
+def _int(v: Any) -> int:
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def public_track(item: Any) -> dict[str, Any] | None:
+    if not isinstance(item, dict):
+        return None
+    if item.get("is_local"):
+        return None
+    artists = [str(a.get("name")) for a in (item.get("artists") or []) if isinstance(a, dict) and a.get("name")]
+    album = item.get("album") if isinstance(item.get("album"), dict) else {}
+    art = art_url(item) if album else ""
+    if not art and isinstance(item.get("images"), list):
+        art = art_url({"images": item.get("images")})
+    show = item.get("show") if isinstance(item.get("show"), dict) else None
+    if show and not artists and show.get("publisher"):
+        artists = [str(show.get("publisher"))]
+    return {
+        "id": str(item.get("id") or ""),
+        "uri": str(item.get("uri") or ""),
+        "title": str(item.get("name") or ""),
+        "artists": artists,
+        "artist": ", ".join(artists),
+        "album": str(album.get("name") or (show or {}).get("name") or ""),
+        "duration_ms": _int(item.get("duration_ms")),
+        "art": art,
+    }
+
+
+def _needs_signin() -> dict[str, Any] | None:
+    if not client_id():
+        return {"ok": False, "setup_needed": True, "signed_in": False, "error": "set up SPOT first"}
+    if not load_tokens().get("access_token") and not load_tokens().get("refresh_token"):
+        return {"ok": False, "signed_in": False, "error": "not signed in"}
+    return None
+
+
+def _scope_error(got: dict[str, Any]) -> dict[str, Any]:
+    if got.get("status") == 403 and not got.get("ok"):
+        st = library_scope_state()
+        if st["missing_scopes"]:
+            return {
+                **got,
+                "needs_reauth": True,
+                "error": "Sign in again to let SPOT read your playlists and Liked Songs.",
+            }
+    return got
+
+
+def library_playlists() -> dict[str, Any]:
+    miss = _needs_signin()
+    if miss:
+        return miss
+    got = api("GET", "/me/playlists", None, {"limit": "50"})
+    if not got.get("ok"):
+        return _scope_error(got)
+    out = []
+    for p in got.get("items") or []:
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        tracks = p.get("tracks") if isinstance(p.get("tracks"), dict) else {}
+        owner = p.get("owner") if isinstance(p.get("owner"), dict) else {}
+        out.append(
+            {
+                "id": str(p.get("id")),
+                "uri": str(p.get("uri") or ""),
+                "name": str(p.get("name") or "Untitled playlist"),
+                "owner": str(owner.get("display_name") or ""),
+                "total": _int(tracks.get("total")),
+                "art": art_url({"images": p.get("images") or []}),
+            }
+        )
+    liked = api("GET", "/me/tracks", None, {"limit": "1"})
+    liked_total = _int(liked.get("total")) if liked.get("ok") else None
+    return {"ok": True, "playlists": out, "liked_total": liked_total}
+
+
+def _rows_from_items(items: Any) -> list[dict[str, Any]]:
+    rows = []
+    for row in items or []:
+        if not isinstance(row, dict):
+            continue
+        tr = row.get("track") if isinstance(row.get("track"), dict) else row.get("item")
+        pub = public_track(tr)
+        if pub:
+            rows.append(pub)
+    return rows
+
+
+def library_playlist_tracks(pid: str) -> dict[str, Any]:
+    miss = _needs_signin()
+    if miss:
+        return miss
+    if not _SPOTIFY_ID.match(pid or ""):
+        return {"ok": False, "error": "unknown playlist"}
+    got = api(
+        "GET",
+        f"/playlists/{pid}/tracks",
+        None,
+        {"limit": "100", "additional_types": "track,episode"},
+    )
+    if not got.get("ok"):
+        return _scope_error(got)
+    return {"ok": True, "tracks": _rows_from_items(got.get("items")), "total": _int(got.get("total"))}
+
+
+def library_liked() -> dict[str, Any]:
+    miss = _needs_signin()
+    if miss:
+        return miss
+    got = api("GET", "/me/tracks", None, {"limit": "50"})
+    if not got.get("ok"):
+        return _scope_error(got)
+    return {"ok": True, "tracks": _rows_from_items(got.get("items")), "total": _int(got.get("total"))}
+
+
+def library_search(q: str) -> dict[str, Any]:
+    miss = _needs_signin()
+    if miss:
+        return miss
+    q = (q or "").strip()[:120]
+    if not q:
+        return {"ok": True, "tracks": [], "playlists": []}
+    got = api("GET", "/search", None, {"q": q, "type": "track,playlist", "limit": "12"})
+    if not got.get("ok"):
+        return _scope_error(got)
+    tracks = []
+    for t in ((got.get("tracks") or {}).get("items") or []):
+        pub = public_track(t)
+        if pub:
+            tracks.append(pub)
+    playlists = []
+    for p in ((got.get("playlists") or {}).get("items") or []):
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        owner = p.get("owner") if isinstance(p.get("owner"), dict) else {}
+        playlists.append(
+            {
+                "id": str(p.get("id")),
+                "uri": str(p.get("uri") or ""),
+                "name": str(p.get("name") or ""),
+                "owner": str(owner.get("display_name") or ""),
+                "art": art_url({"images": p.get("images") or []}),
+            }
+        )
+    return {"ok": True, "tracks": tracks, "playlists": playlists}
+
+
+def library_queue() -> dict[str, Any]:
+    miss = _needs_signin()
+    if miss:
+        return miss
+    got = api("GET", "/me/player/queue")
+    if not got.get("ok"):
+        return got
+    queue = []
+    for t in got.get("queue") or []:
+        pub = public_track(t)
+        if pub:
+            queue.append(pub)
+    return {"ok": True, "current": public_track(got.get("currently_playing")), "queue": queue}
 
 
 def parse_lrc(raw: str) -> list[dict[str, Any]]:
@@ -943,7 +1135,15 @@ class Handler(BaseHTTPRequestHandler):
         name = rel.lstrip("/").split("?", 1)[0]
         if name in ("", "/"):
             name = "index.html"
-        if name not in ("index.html", "app.css", "app.js", "demo-art.svg", "signed.html"):
+        if name not in (
+            "index.html",
+            "app.css",
+            "app.js",
+            "demo-art.svg",
+            "signed.html",
+            "assets/cart-dark.png",
+            "assets/cart-light.png",
+        ):
             self._json(404, {"ok": False, "error": "not found"})
             return
         path = SYS / name
@@ -959,6 +1159,8 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "text/html; charset=utf-8"
         elif path.suffix == ".svg":
             ctype = "image/svg+xml"
+        elif path.suffix == ".png":
+            ctype = "image/png"
         self._send(200, path.read_bytes(), ctype)
 
     def _guard(self) -> bool:
@@ -1011,7 +1213,36 @@ class Handler(BaseHTTPRequestHandler):
             got = lyrics_from_query(qs)
             self._json(200 if got.get("ok") else 400, got)
             return
-        if path in ("/", "/index.html", "/app.css", "/app.js", "/demo-art.svg", "/signed.html"):
+        if path == "/api/library/playlists":
+            got = library_playlists()
+            self._json(200 if got.get("ok") or got.get("signed_in") is False else 400, got)
+            return
+        if path.startswith("/api/library/playlist/"):
+            got = library_playlist_tracks(path.rsplit("/", 1)[-1])
+            self._json(200 if got.get("ok") or got.get("signed_in") is False else 400, got)
+            return
+        if path == "/api/library/liked":
+            got = library_liked()
+            self._json(200 if got.get("ok") or got.get("signed_in") is False else 400, got)
+            return
+        if path == "/api/library/search":
+            got = library_search((qs.get("q") or [""])[0])
+            self._json(200 if got.get("ok") or got.get("signed_in") is False else 400, got)
+            return
+        if path == "/api/library/queue":
+            got = library_queue()
+            self._json(200 if got.get("ok") or got.get("signed_in") is False else 400, got)
+            return
+        if path in (
+            "/",
+            "/index.html",
+            "/app.css",
+            "/app.js",
+            "/demo-art.svg",
+            "/signed.html",
+            "/assets/cart-dark.png",
+            "/assets/cart-light.png",
+        ):
             self._static(path)
             return
         self._json(404, {"ok": False, "error": "not found"})
@@ -1055,7 +1286,32 @@ class Handler(BaseHTTPRequestHandler):
             q = {}
             if body.get("device_id"):
                 q["device_id"] = str(body["device_id"])
-            got = api("PUT", "/me/player/play", {}, q or None)
+            payload: dict[str, Any] = {}
+            uri = str(body.get("uri") or "").strip()
+            context = str(body.get("context_uri") or "").strip()
+            if uri:
+                if not _SPOTIFY_URI.match(uri):
+                    self._json(400, {"ok": False, "error": "that is not a playable Spotify track"})
+                    return
+                if context and _CONTEXT_URI.match(context):
+                    payload = {"context_uri": context, "offset": {"uri": uri}}
+                else:
+                    payload = {"uris": [uri]}
+            elif context:
+                if not _CONTEXT_URI.match(context):
+                    self._json(400, {"ok": False, "error": "that is not a playable Spotify playlist"})
+                    return
+                else:
+                    payload = {"context_uri": context}
+            got = api("PUT", "/me/player/play", payload, q or None)
+            self._json(200 if got.get("ok") else 400, got)
+            return
+        if path == "/api/player/queue":
+            uri = str(body.get("uri") or "").strip()
+            if not _SPOTIFY_URI.match(uri):
+                self._json(400, {"ok": False, "error": "that is not a playable Spotify track"})
+                return
+            got = api("POST", "/me/player/queue", None, {"uri": uri})
             self._json(200 if got.get("ok") else 400, got)
             return
         if path == "/api/player/pause":
