@@ -175,11 +175,32 @@
   }
 
   var toastTimer = 0;
+  function isHosted() {
+    try {
+      return !!(
+        (window.RosewoodToast && window.RosewoodToast.hosted) ||
+        document.documentElement.getAttribute("data-rosewood-hosted") === "true" ||
+        (window.parent && window.parent !== window)
+      );
+    } catch (e) { return false; }
+  }
   function toast(msg, kind) {
     var el = $("toast");
-    if (!msg) { el.hidden = true; el.classList.remove("is-error"); return; }
+    if (!msg) { if (el) { el.hidden = true; el.classList.remove("is-error"); } return; }
+    var k = kind || "info";
+    if (isHosted()) {
+      if (el) { el.hidden = true; el.classList.remove("is-error"); }
+      try {
+        if (window.RosewoodToast && window.RosewoodToast.hosted && typeof window.RosewoodToast.show === "function") {
+          window.RosewoodToast.show(msg, { kind: k, source: "callSPOT" });
+        } else if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "rosewood:toast", message: msg, kind: k, rom: "cc.spt", source: "callSPOT" }, "*");
+        }
+      } catch (e) {}
+      return;
+    }
     el.textContent = msg;
-    el.classList.toggle("is-error", kind === "error");
+    el.classList.toggle("is-error", k === "error");
     el.hidden = false;
     placeToast();
     if (toastTimer) clearTimeout(toastTimer);
