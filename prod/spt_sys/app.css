@@ -862,3 +862,52 @@ body { background: var(--ambient) fixed, var(--canvas-bg); }
 :root:not([data-theme="DEX_DARK"]) .dev-inline-pill { border-color: color-mix(in srgb, var(--accent) 18%, transparent); }
 :root:not([data-theme="DEX_DARK"]) .quiet-btn { border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 :root:not([data-theme="DEX_DARK"]) .pl-card:hover { border-color: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+/* =====================================================================
+   callSPOT · Rosewood OS HIG posh pass (Dec 27 2026)
+   ===================================================================== */
+:root {
+  --rw-cta-bg: linear-gradient(180deg, rgba(201, 165, 102, 0.34) 0%, rgba(164, 130, 74, 0.22) 100%);
+  --rw-cta-bg-hover: linear-gradient(180deg, rgba(201, 165, 102, 0.44) 0%, rgba(164, 130, 74, 0.30) 100%);
+  --rw-cta-border: rgba(220, 184, 118, 0.56);
+  --rw-cta-ink: #F5E6C8;
+  --rw-cta-inset: inset 0 1px 0 rgba(255, 236, 196, 0.18);
+}
+:root[data-theme="DEX_LIGHT"], :root[data-scheme="light"] {
+  --rw-cta-bg: linear-gradient(180deg, #7C6238 0%, #6F5732 100%);
+  --rw-cta-bg-hover: linear-gradient(180deg, #735A34 0%, #664E2C 100%);
+  --rw-cta-border: rgba(74, 56, 28, 0.55);
+  --rw-cta-ink: #FAF6EE;
+  --rw-cta-inset: inset 0 1px 0 rgba(255, 244, 220, 0.24);
+}
+.primary, .pl-play {
+  background: var(--rw-cta-bg) !important;
+  color: var(--rw-cta-ink) !important;
+  border: 1px solid var(--rw-cta-border) !important;
+  box-shadow: var(--rw-cta-inset) !important;
+}
+.primary:hover, .pl-play:hover { background: var(--rw-cta-bg-hover) !important; }
+.pl-browser-label { display: flex; align-items: center; gap: 8px; }
+.pl-browser-label #pl-browser-count { margin-left: auto; }
+.rw-new-pl {
+  margin-left: auto; height: 26px; padding: 0 10px; border-radius: 8px; cursor: pointer;
+  background: var(--rw-cta-bg); color: var(--rw-cta-ink); border: 1px solid var(--rw-cta-border);
+  box-shadow: var(--rw-cta-inset); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.rw-new-pl:hover { background: var(--rw-cta-bg-hover); }
+.rw-new-pl + #pl-browser-count { margin-left: 0; }
+dialog.rw-modal {
+  width: min(400px, 92vw); padding: 20px 22px 18px; border-radius: 14px;
+  background: var(--ov-bg); color: var(--ov-ink); border: 1px solid var(--ov-edge); box-shadow: var(--ov-shadow);
+}
+dialog.rw-modal::backdrop { background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(2px); }
+.rw-dlg-title { margin: 0 0 12px; font-size: 17px; font-weight: 650; }
+.rw-dlg-label { display: block; font-size: 12px; color: var(--ov-mute); }
+.rw-dlg-label input {
+  display: block; width: 100%; margin-top: 5px; height: 36px; padding: 0 11px; border-radius: 9px;
+  background: var(--well-bg); border: 1px solid var(--well-edge); color: var(--field-ink); font: inherit; font-size: 13px;
+}
+.rw-dlg-note { margin: 10px 0 0; font-size: 12px; color: var(--ov-mute); }
+.rw-dlg-note.is-bad { color: var(--danger, #E08A8A); }
+.rw-dlg-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.rw-toast.rw-forwarded { display: none !important; }

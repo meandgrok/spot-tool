@@ -2053,4 +2053,103 @@
       else if (state.drawerTab === "library") renderLibrary();
     }
   });
+
+  /* =====================================================================
+     callSPOT · Rosewood OS HIG posh pass: + New Playlist from the frontend,
+     title bar "callSPOT · <playlist>", host toast forwarding.
+     ===================================================================== */
+  var RW_APP = "callSPOT";
+  function rwPaintTitle() {
+    var t = RW_APP;
+    var p = state.openPlaylist;
+    if (p && p.name && state.drawerTab === "library" && !state.searchQuery.trim()) t += " · " + p.name;
+    else {
+      var item = currentItem();
+      if (item && item.title && state.view === "view-player") t += " · " + item.title;
+    }
+    var el = document.querySelector(".rw-win-title");
+    if (el && el.textContent !== t) el.textContent = t;
+    if (document.title !== t) document.title = t;
+  }
+  setInterval(rwPaintTitle, 400);
+  rwPaintTitle();
+
+  function rwHostedSpot() {
+    var h = document.documentElement;
+    if (h.getAttribute("data-rosewood-hosted") === "true" || h.getAttribute("data-rw-framed") === "true") return true;
+    try { return window.self !== window.top; } catch (e) { return true; }
+  }
+  var rwToastBase = toast;
+  toast = function (msg, kind) {
+    rwToastBase(msg, kind);
+    if (!msg || !rwHostedSpot()) return;
+    try {
+      window.parent.postMessage({ type: "rosewood:toast", message: String(msg), text: String(msg), kind: kind === "error" ? "error" : "success", rom: "cc.spt", source: RW_APP }, "*");
+    } catch (e) { /* host bridge optional */ }
+    /* The host draws the unified top-center toast; hide the in-ROM copy so it never shows twice. */
+    var el = $("toast");
+    if (el) el.classList.add("rw-forwarded");
+  };
+
+  /* ---- + New Playlist ---- */
+  var rwNewPlBtn = document.createElement("button");
+  rwNewPlBtn.type = "button";
+  rwNewPlBtn.className = "rw-new-pl";
+  rwNewPlBtn.id = "new-playlist";
+  rwNewPlBtn.textContent = "+ New Playlist";
+  rwNewPlBtn.setAttribute("data-rw-tip", "New playlist");
+  var rwPlLabel = $("pl-browser-label");
+  if (rwPlLabel) rwPlLabel.appendChild(rwNewPlBtn);
+
+  var rwPlDlg = document.createElement("dialog");
+  rwPlDlg.id = "newPlaylistDlg";
+  rwPlDlg.className = "rw-modal";
+  rwPlDlg.innerHTML = '<form method="dialog" id="newPlaylistForm">' +
+    '<p class="rw-dlg-title">New playlist</p>' +
+    '<label class="rw-dlg-label">Name <input id="newPlaylistName" type="text" maxlength="100" autocomplete="off" spellcheck="true" /></label>' +
+    '<p class="rw-dlg-note" id="newPlaylistNote">A new private playlist in your Spotify library.</p>' +
+    '<div class="rw-dlg-row"><button type="button" class="quiet-btn" id="newPlaylistCancel">Cancel</button>' +
+    '<button type="submit" class="primary" id="newPlaylistOk">Create</button></div></form>';
+  document.body.appendChild(rwPlDlg);
+  var rwPlNote = $("newPlaylistNote");
+  function rwOpenNewPlaylist() {
+    if (rwPlDlg.open) { rwPlDlg.close(); return; }
+    $("newPlaylistName").value = "";
+    rwPlNote.textContent = demo ? "Preview: the playlist is added to the pretend library." : "A new private playlist in your Spotify library.";
+    rwPlNote.classList.remove("is-bad");
+    rwPlDlg.showModal();
+    $("newPlaylistName").focus();
+  }
+  rwNewPlBtn.addEventListener("click", rwOpenNewPlaylist);
+  $("newPlaylistCancel").addEventListener("click", function () { rwPlDlg.close("cancel"); });
+  $("newPlaylistForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("newPlaylistName").value.replace(/\s+/g, " ").trim();
+    if (!name) { rwPlNote.textContent = "Give the playlist a name."; rwPlNote.classList.add("is-bad"); return; }
+    var done = function (pl) {
+      rwPlDlg.close();
+      state.playlists = (state.playlists || []).concat([pl]);
+      if (demo) DEMO_PLAYLISTS.push({ id: pl.id, name: pl.name, tracks: [] });
+      state.openPlaylist = null;
+      renderLibrary();
+      toast("Created playlist · " + pl.name);
+    };
+    if (demo) {
+      done({ id: "demo-new-" + Date.now(), name: name, total: 0 });
+      return;
+    }
+    json("POST", "/api/library/playlists", { name: name }).then(function (got) {
+      if (got && got.ok && got.playlist) { done(got.playlist); return; }
+      rwPlNote.classList.add("is-bad");
+      if (got && got.needs_reauth) {
+        rwPlNote.textContent = "Sign in again to let callSPOT create playlists.";
+        toast("Sign in again to let callSPOT create playlists.", "error");
+      } else if (got && got.signed_in === false) {
+        rwPlNote.textContent = "Sign in with Spotify to create a playlist.";
+      } else {
+        rwPlNote.textContent = (got && got.error) || "Couldn't create the playlist. Please try again in a moment.";
+      }
+    });
+  });
+
 })();

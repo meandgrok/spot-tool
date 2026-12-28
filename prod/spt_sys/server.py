@@ -46,6 +46,9 @@ SCOPES = " ".join(
         "playlist-read-private",
         "playlist-read-collaborative",
         "user-library-read",
+        # callSPOT posh pass: create a new playlist from the frontend (+ New Playlist).
+        "playlist-modify-private",
+        "playlist-modify-public",
     )
 )
 LIBRARY_SCOPES = ("playlist-read-private", "playlist-read-collaborative", "user-library-read")
@@ -653,6 +656,42 @@ def _rows_from_items(items: Any) -> list[dict[str, Any]]:
             rows.append(pub)
     return rows
 
+
+
+def library_create_playlist(name: str) -> dict[str, Any]:
+    """Create a new (private) playlist on the signed-in Spotify account."""
+    miss = _needs_signin()
+    if miss:
+        return miss
+    name = " ".join(str(name or "").split())[:100]
+    if not name:
+        return {"ok": False, "error": "Give the playlist a name."}
+    have = granted_scopes()
+    if have and not ({"playlist-modify-private", "playlist-modify-public"} & have):
+        return {
+            "ok": False,
+            "needs_reauth": True,
+            "error": "Sign in again to let callSPOT create playlists.",
+        }
+    got = api("POST", "/me/playlists", {"name": name, "public": False})
+    if not got.get("ok"):
+        if got.get("status") == 403:
+            return {**got, "needs_reauth": True, "error": "Sign in again to let callSPOT create playlists."}
+        return got
+    images = got.get("images") or []
+    art = ""
+    if images and isinstance(images[0], dict):
+        art = images[0].get("url") or ""
+    return {
+        "ok": True,
+        "playlist": {
+            "id": got.get("id"),
+            "name": got.get("name") or name,
+            "uri": got.get("uri"),
+            "total": 0,
+            "art": art,
+        },
+    }
 
 def library_playlist_tracks(pid: str) -> dict[str, Any]:
     miss = _needs_signin()
@@ -1295,6 +1334,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/logout":
             clear_tokens()
             self._json(200, {"ok": True, "signed_in": False})
+            return
+        if path == "/api/library/playlists":
+            got = library_create_playlist(body.get("name"))
+            self._json(200 if got.get("ok") else 400, got)
             return
         if path == "/api/player/play":
             q = {}
