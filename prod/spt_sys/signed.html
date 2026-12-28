@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script>try { if (window.self !== window.top) document.documentElement.setAttribute("data-rw-framed", "true"); } catch (e) {}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SPOT</title>
+  <title>callSPOT</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="app.css">
   <script src="http://127.0.0.1:43170/skins/dsc-load.js" data-rom="cc.spt" data-pick></script>
@@ -14,12 +14,12 @@
     <header class="mast" data-rw-standalone-header>
       <div class="brand">
         <span class="chip">cc.spt</span>
-        <h1>SPOT</h1>
+        <h1>callSPOT</h1>
       </div>
     </header>
     <section class="view gate">
       <h2 class="subhead" id="headline">Signed in</h2>
-      <p class="lede" id="lede">You can close this tab and go back to SPOT.</p>
+      <p class="lede" id="lede">You can close this tab and go back to callSPOT.</p>
     </section>
   </div>
   <script>
@@ -29,10 +29,10 @@
       var p = document.getElementById("lede");
       if (q.get("error")) {
         h.textContent = "Sign-in did not finish";
-        p.textContent = "You can close this tab and try Sign in again in SPOT.";
+        p.textContent = "You can close this tab and try Sign in again in callSPOT.";
       } else if (q.get("needbtn")) {
-        h.textContent = "Sign in from SPOT";
-        p.textContent = "Use the Sign in button in the SPOT window so it can open your real browser. This page is safe to close.";
+        h.textContent = "Sign in from callSPOT";
+        p.textContent = "Use the Sign in button in the callSPOT window so it can open your real browser. This page is safe to close.";
       }
     })();
   </script>

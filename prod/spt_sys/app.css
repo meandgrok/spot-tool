@@ -911,3 +911,40 @@ dialog.rw-modal::backdrop { background: rgba(0, 0, 0, 0.45); backdrop-filter: bl
 .rw-dlg-note.is-bad { color: var(--danger, #E08A8A); }
 .rw-dlg-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .rw-toast.rw-forwarded { display: none !important; }
+
+/* =====================================================================
+   callSPOT · HIG re-audit contrast fixes (Dec 27 2026)
+   ===================================================================== */
+/* Solar Alabaster (and other light skins): the skin defines no --dex-role-ink-soft /
+   --dex-role-icon, so secondary ink and icons fell back to the dark-skin greys.
+   Use light-safe ink and antique bronze instead. */
+:root[data-dsc-skin]:not([data-theme="DEX_DARK"]),
+:root[data-theme="DEX_LIGHT"]:not([data-dsc-skin]) {
+  --ink: #2C2A27;
+  --ink-soft: #3F3D39;
+  --mute: #4A4640;
+  --ic-ink: #3F3D39;
+  --ov-mute: #4A4640;
+  --accent: #5E4826;
+  --field-ink: #2C2A27;
+}
+:root[data-dsc-skin]:not([data-theme="DEX_DARK"]) .search-well input::placeholder,
+:root[data-theme="DEX_LIGHT"]:not([data-dsc-skin]) .search-well input::placeholder,
+:root[data-dsc-skin]:not([data-theme="DEX_DARK"]) input::placeholder,
+:root[data-theme="DEX_LIGHT"]:not([data-dsc-skin]) input::placeholder { color: #4A4640; opacity: 1; }
+/* Quiet row actions (queue / play) stay visible and legible at rest */
+:root[data-dsc-skin]:not([data-theme="DEX_DARK"]) .tr-queue-btn,
+:root[data-theme="DEX_LIGHT"]:not([data-dsc-skin]) .tr-queue-btn { opacity: 1; color: #3F3D39; }
+/* Lyric lines that are not the current line: full strength muted ink, >= 4.5:1 */
+:root:not([data-theme="DEX_DARK"]) .lyr-line,
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-past,
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-far,
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-near,
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-next { opacity: 1; color: var(--mute); }
+:root[data-theme="DEX_DARK"] .lyr-line,
+:root[data-theme="DEX_DARK"] .lyr-line.is-past,
+:root[data-theme="DEX_DARK"] .lyr-line.is-far,
+:root[data-theme="DEX_DARK"] .lyr-line.is-near,
+:root[data-theme="DEX_DARK"] .lyr-line.is-next { opacity: 1; color: #B4BBC6; }
+:root[data-theme="DEX_DARK"] .lyr-line.is-active,
+:root:not([data-theme="DEX_DARK"]) .lyr-line.is-active { opacity: 1; color: var(--ink); }
