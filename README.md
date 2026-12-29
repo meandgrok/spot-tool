@@ -1,4 +1,8 @@
-![SPOT](header.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner/callspot-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/banner/callspot-banner-light.png">
+  <img alt="callSPOT: A pocket hi-fi player with synced lyrics for your desk." src="docs/banner/callspot-banner-light.png" width="100%">
+</picture>
 
 # SPOT · cc.spt
 
