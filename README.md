@@ -19,6 +19,12 @@ speaker), and SPOT controls it. A **Lyrics** button looks up the current song in
 [LRCLIB](https://lrclib.net), a free public lyrics library, and highlights the
 current line when timed lyrics are available.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/callspot-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/callspot-light.png">
+  <img alt="callSPOT previewing its music player with the song Night Window and a list of playlists." src="docs/screenshots/callspot-light.png" width="100%">
+</picture>
+
 SPOT only binds to `127.0.0.1` on this computer, never the LAN.
 
 Port: **43250**
